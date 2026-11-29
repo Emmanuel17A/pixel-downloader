@@ -100,8 +100,8 @@ class VideoExtractor:
                 creationflags=0x08000000 if sys.platform == "win32" else 0
             )
             if result.returncode == 0 and result.stdout.strip():
-                info = json.loads(result.stdout.strip().split("
-")[0])
+                first_line = result.stdout.strip().split("\n")[0]
+                info = json.loads(first_line)
                 return {
                     "title": info.get("title", "Unknown"),
                     "duration": info.get("duration", 0),
