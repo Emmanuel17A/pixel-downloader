@@ -17,7 +17,8 @@ class PixelDownloaderApp(Adw.Application):
         start_server(
             self.win.queue,
             progress_callback=self.win._on_progress,
-            new_download_callback=self.win._on_api_download
+            new_download_callback=self.win._on_api_download,
+            quality_request_callback=self.win._on_quality_request
         )
         self.win.present()
 

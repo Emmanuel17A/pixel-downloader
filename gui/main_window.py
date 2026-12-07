@@ -9,6 +9,7 @@ from engine.database import get_all_downloads, delete_download
 from gui.download_row import DownloadRow
 from gui.add_dialog import AddDownloadDialog
 from gui.settings_dialog import SettingsDialog, load_settings
+from gui.quality_dialog import QualityDialog
 
 class MainWindow(Adw.ApplicationWindow):
     def __init__(self, app):
@@ -196,6 +197,40 @@ class MainWindow(Adw.ApplicationWindow):
         active = self.queue.queue_size() + len(self.queue.get_active_ids())
         self.stats_label.set_text(f"{total} download(s) — {active} active")
         self.status_label.set_text(f"Queue: {self.queue.queue_size()} waiting | {len(self.queue.get_active_ids())} downloading")
+
+    def _on_quality_request(self, url, info):
+        """Called when browser extension requests quality picker"""
+        dialog = QualityDialog(
+            self, url, info,
+            on_confirm=self._on_quality_confirmed
+        )
+        dialog.present()
+
+    def _on_quality_confirmed(self, url, format_id, audio_only):
+        """Start download after user picks quality"""
+        def run():
+            from engine.extractor import VideoExtractor
+            from engine.database import add_download, update_download
+            from engine.downloader import DOWNLOAD_DIR
+            from gi.repository import GLib
+            import os
+            ext = VideoExtractor(progress_callback=self._on_progress)
+            try:
+                fname = "Fetching title..."
+                save_path = os.path.join(DOWNLOAD_DIR, fname)
+                dl_id = add_download(url, fname, save_path, 0, 1)
+                ext.download_id = dl_id
+                update_download(dl_id, status="downloading")
+                GLib.idle_add(self._on_api_download, dl_id)
+                ext.download(
+                    url,
+                    format_id=format_id,
+                    audio_only=audio_only
+                )
+            except Exception as e:
+                print(f"[Quality] Download error: {e}")
+        import threading
+        threading.Thread(target=run, daemon=True).start()
 
     def _on_settings_clicked(self, btn):
         dialog = SettingsDialog(self, on_save=self._on_settings_saved)
